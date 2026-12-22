@@ -10,7 +10,8 @@
 %   6  no steady-state offset for a setpoint and a known constant disturbance
 %      (only when Wu = 0)
 %
-% Requires the Optimization Toolbox (quadprog) for check 3.
+% Check 3 needs the Optimization Toolbox (quadprog) and is skipped (NaN) if it
+% is not installed. Check 2 alone proves optimality, since H is positive definite.
 
 clc
 clear
@@ -37,6 +38,11 @@ cases = {'Problem 5 model', P5.Ad, P5.Bd, P5.Cz, P5.Ed, 60, eye(2),        0.05*
          'random system',   Ar, randn(5,3), randn(2,5), randn(5,1), 12, diag([1 2]), ...
                                                         diag([0.5 1 2]), diag([0.1 0.2 0.3])};
 tol = 1e-6;
+
+hasQP = exist('quadprog','file') > 0;
+if ~hasQP
+    fprintf('quadprog not found (Optimization Toolbox): check 3 is skipped.\n\n');
+end
 
 fprintf('%-18s %10s %10s %10s %10s %10s %10s  %s\n', 'model', ...
         'predict','HU+g','vs QP','objective','u=U(1)','offset','result');
@@ -67,9 +73,13 @@ for c = 1:size(cases,1)
     e2 = norm(mpc.H*U(:) + g,inf)/max(1,norm(g,inf));
 
     % 3) numerical QP solution without constraints
-    n   = N*mpc.nu;
-    Uqp = qpsolver(mpc.H,g,-inf(n,1),inf(n,1),zeros(0,n),zeros(0,1),zeros(0,1),zeros(n,1));
-    e3  = norm(U(:)-Uqp,inf);
+    if hasQP
+        n   = N*mpc.nu;
+        Uqp = qpsolver(mpc.H,g,-inf(n,1),inf(n,1),zeros(0,n),zeros(0,1),zeros(0,1),zeros(n,1));
+        e3  = norm(U(:)-Uqp,inf);
+    else
+        e3  = NaN;
+    end
 
     % 4) objective difference between U and a perturbed sequence. The constant
     %    term cancels, so QP and directly summed objective must agree.
@@ -96,7 +106,7 @@ for c = 1:size(cases,1)
         e6 = norm(Cz*x-r,inf);
     end
 
-    ok = all([e1 e2 e4 e5] < tol) && e3 < 1e-4 && ~(e6 > tol);
+    ok = all([e1 e2 e4 e5] < tol) && ~(e3 > 1e-4) && ~(e6 > tol);
     if ok, txt = 'PASS'; else, txt = 'FAIL'; end
     fprintf('%-18s %10.1e %10.1e %10.1e %10.1e %10.1e %10.1e  %s\n', name,e1,e2,e3,e4,e5,e6,txt);
 end
