@@ -1,0 +1,253 @@
+% Text for Chapter 8. Needs amsmath, graphicx, booktabs and the entries in section_8.bib.
+% Figures: problem_8_2/plots and problem_8_3/plots.
+% Part A goes at the end of Section 8.1, part B is Section 8.2, part C goes in Section 8.3.
+
+%% ===================== A: end of Section 8.1 =====================
+\subsection{From Deviation Variables to Physical Variables}
+\label{sec:mpc_physical}
+Both linear models are written in deviation variables around the operating point
+$(x_s,u_s,d_s)$, whereas the process has physical inputs and outputs. The MPC
+therefore converts at its two interfaces to the process,
+\begin{equation}
+    Y_k = y_k - y_s, \qquad R_k = \bar z_k - z_s, \qquad u_k = u_s + U_k .
+    \label{eq:mpc_interface}
+\end{equation}
+The number of states in the controller model does not matter for these
+conversions: the MPC receives two levels and returns two pump flows, whether the
+model has four states (Problem 5) or six (Problem 4).
+
+The states only have to be converted when we want to interpret or plot them. For
+the linearized model this is $x = x_s + X$. The six states
+$X^{(6)} = [X_1,\dots,X_6]^T$ of the identified model have no direct physical
+meaning, but they can be mapped to the four masses. The outputs of $G_{11}$ and
+$G_{12}$ add up to the deviation in $h_1$, so $\rho A_1(X_1+X_2)$ is the mass
+deviation in tank 1. In the realization of $G_{12}$, the combination
+$X_3 - X_2/T_3$ obeys a first-order equation with time constant $T_3$ and is
+driven by $F_2$. It is the outflow of tank 3 divided by $A_1$, and since the
+outflow deviation is the mass deviation divided by $T_3$, the mass deviation in
+tank 3 is $\rho A_1(T_3X_3 - X_2)$. The same argument for $G_{21}$ and $G_{22}$ gives
+\begin{equation}
+    x = x_s + M X^{(6)}, \qquad
+    M = \rho\begin{bmatrix}
+        A_1 & A_1  & 0       & 0    & 0       & 0   \\
+        0   & 0    & 0       & A_2  & 0       & A_2 \\
+        0   & -A_1 & A_1T_3  & 0    & 0       & 0   \\
+        0   & 0    & 0       & -A_2 & A_2T_4  & 0
+    \end{bmatrix}.
+    \label{eq:map64}
+\end{equation}
+The map is exact, because
+\begin{equation}
+    M A^{(6)} = A^{(4)} M, \qquad M B^{(6)} = B^{(4)}, \qquad
+    M E^{(6)} = E^{(4)}, \qquad C^{(4)} M = C^{(6)},
+    \label{eq:intertwine}
+\end{equation}
+where $A^{(4)}$ has the structure of the linearized model in
+\eqref{eq:jacobians} % <-- label of (5.14)
+with the identified time constants. The identified input matrix becomes
+\begin{equation}
+    B^{(4)} = \begin{bmatrix} 0.595 & 0\\ 0 & 0.694\\ 0 & 0.294\\ 0.392 & 0\end{bmatrix}
+    \quad\text{compared with}\quad
+    B = \begin{bmatrix} 0.60 & 0\\ 0 & 0.70\\ 0 & 0.30\\ 0.40 & 0\end{bmatrix}
+\end{equation}
+for the linearized model. The step response experiments thus recover the valve
+constants $\gamma_1$ and $\gamma_2$ to within about 2\%.
+
+Four states are sufficient because the six-state realization is not minimal.
+$G_{11}$ and $G_{12}$ share the pole $-1/T_1$, and $G_{21}$ and $G_{22}$ share
+$-1/T_2$, but each pole is realized twice. The observability matrix has rank 4,
+so two of the six states cannot be seen in the outputs. They are stable and
+therefore harmless. It follows from \eqref{eq:intertwine} that the predictions,
+and hence the feedback gains, satisfy $K_x^{(6)} = K_x^{(4)}M$. The six-state MPC
+and an MPC designed on the four-state model are therefore the same controller. In
+closed loop with identical noise, their pump flows agree to within
+$10^{-12}$~cm$^3$/s.
+
+%% ===================== B: Section 8.2 =====================
+\subsection{Choice of Tuning Parameters}
+\label{sec:mpc_tuning}
+The regulator has four tuning parameters: the horizon $N$ and the weights $W_z$,
+$W_u$ and $W_{\Delta u}$. The Kalman filter is the augmented static filter from
+Section~6.3 with $\sigma_\xi = 2$~cm$^3$/s and is not changed here.
+
+\paragraph{Horizon.}
+The horizon should be so long that the controller in practice equals the
+infinite-horizon controller \citep{Olesen2013}. Table~\ref{tab:horizon} shows the
+relative change in the feedback gains compared with $N=200$. The gains have
+converged after about 20 samples. We use $N=60$, i.e. 10~min, which also covers
+the open-loop settling time of the slowest tank, $5T_2 \approx 9$~min. A longer
+horizon than necessary costs little here, since the gains are computed offline.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Relative change in the feedback gains compared with $N=200$, for $w_{\Delta u}=0.05$.}
+    \label{tab:horizon}
+    \begin{tabular}{rrcc}
+        \toprule
+        $N$ & $NT_s$ [s] & Linearized model & Identified model\\
+        \midrule
+         5 &  50 & $1.9\cdot10^{-2}$  & $3.6\cdot10^{-2}$\\
+        10 & 100 & $3.6\cdot10^{-4}$  & $3.4\cdot10^{-3}$\\
+        20 & 200 & $1.7\cdot10^{-6}$  & $1.4\cdot10^{-5}$\\
+        40 & 400 & $2.7\cdot10^{-8}$  & $1.6\cdot10^{-7}$\\
+        60 & 600 & $6.7\cdot10^{-10}$ & $3.8\cdot10^{-9}$\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Output weight.}
+Multiplying all weights by the same constant scales the objective but does not
+move its minimum, so only the ratios between the weights matter. We fix
+$W_z = I$~cm$^{-1}$. The two levels get the same weight because they have the same
+unit, similar ranges and equal priority.
+
+\paragraph{Input weight.}
+We use $W_u = 0$. A setpoint away from the operating point requires a steady-state
+input $U \neq 0$. With $W_u \neq 0$ and $\bar U = 0$, the controller is penalized
+for holding that input and settles where the two terms balance.
+Table~\ref{tab:wu} shows the resulting offset. The offset disappears if $\bar U$ is
+the exact steady-state input $G(0)^{-1}R$, but this relies on the model
+gain and has to be corrected for disturbances. The term $W_{\Delta u}$ is zero at
+any steady state and therefore causes no offset. \citet{Azam2018} uses the same
+objective, with only $\phi_z$ and $\phi_{\Delta u}$.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Offset in $h_1$ after a $+5$~cm setpoint step for $W_u = w_uI$ and $w_{\Delta u}=0.05$ (linearized model).}
+    \label{tab:wu}
+    \begin{tabular}{lccccc}
+        \toprule
+        $w_u$ [s/cm$^3$] & 0 & 0.005 & 0.01 & 0.02 & 0.05\\
+        \midrule
+        Offset, $\bar U = 0$ [cm]          & 0 & $-0.01$ & $-0.06$ & $-0.22$ & $-1.03$\\
+        Offset, $\bar U = G(0)^{-1}R$ [cm] & 0 & 0 & 0 & 0 & 0\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Rate-of-movement weight.}
+With $W_{\Delta u} = w_{\Delta u}I$, one parameter remains. It sets the trade-off
+between fast tracking and calm pumps. We considered two starting values:
+\begin{itemize}
+    \item \textbf{Scaling.} Each term is divided by the largest value we accept. With
+    an acceptable error of 1~cm and an acceptable move of 20~cm$^3$/s per sample,
+    $w_{\Delta u} = 1/20 = 0.05$~s/cm$^3$. A rate limit of 20~cm$^3$/s is also used by
+    \citet{Azam2018}, although with $T_s=30$~s.
+    \item \textbf{Literature.} \citet{Christensen2025} use $Q=10I$ and $S=I$ with $T_s=5$~s
+    for a similar tank system. This is $w_{\Delta u}=\sqrt{S/Q}=0.32$. The size of
+    $\Delta u_k$ for a given rate of change is proportional to $T_s$, so the
+    equivalent value for $T_s=10$~s is $0.16$.
+\end{itemize}
+
+The weight is evaluated with the measures of \citet{Olesen2013}, computed from the
+closed loop of process, Kalman filter and MPC: the integrated absolute error (IAE),
+the noise covariance from the discrete Lyapunov equation, and the maximum
+sensitivity $M_S = \max_\omega \bar\sigma\left(S(e^{i\omega T_s})\right)$ as a
+measure of robustness. They select the weights by minimizing the IAE subject to an
+upper bound on $M_S$. For our system $M_S \leq 1.71$ for all weights
+(Table~\ref{tab:tuning}), which is below the bound of 1.775 used in their
+distillation example. The robustness bound is thus not active, and minimizing the
+IAE alone would drive $w_{\Delta u}$ towards zero. What limits the speed here is
+the pumps. We therefore replace the bound on $M_S$ by a bound on the pump flow:
+\begin{equation}
+    \min_{w_{\Delta u}}\ \text{IAE}(w_{\Delta u})
+    \quad\text{s.t.}\quad F_1, F_2 \leq 500~\text{cm}^3/\text{s}
+    \ \text{for a 10 cm setpoint step},
+    \label{eq:tuning}
+\end{equation}
+where 10~cm is the largest setpoint step the unconstrained MPC should handle
+within the pump limits. The IAE increases and the peak flow decreases with
+$w_{\Delta u}$, so the solution is the smallest feasible weight,
+$w_{\Delta u} = 0.045$ for both models. We round it up to $0.05$, which agrees with the
+scaling rule.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Tuning study for the linearized model. Settling time (2\%) for a $+5$~cm
+    step in $h_1$, IAE summed over $5$~cm setpoint steps in $h_1$ and $h_2$, peak flow for a $10$~cm
+    step in $h_1$, standard deviation of $\Delta F_1$ caused by process and measurement noise, and
+    maximum sensitivity. The identified model gives the same values within 2\%, except
+    for a settling time of 3.00~min at $w_{\Delta u}=0.16$.}
+    \label{tab:tuning}
+    \begin{tabular}{cccccc}
+        \toprule
+        $w_{\Delta u}$ & Settling & IAE & Peak $F_1$ & std $\Delta F_1$ & $M_S$\\
+        {[s/cm$^3$]} & [min] & [cm\,min] & [cm$^3$/s] & [cm$^3$/s] & [-]\\
+        \midrule
+        0.01 & 0.83 & 2.44  & 714 & 10.0 & 1.32\\
+        0.02 & 1.17 & 3.19  & 576 & 6.8  & 1.42\\
+        \textbf{0.05} & \textbf{1.67} & \textbf{4.86} & \textbf{489} & \textbf{4.0} & \textbf{1.58}\\
+        0.10 & 2.33 & 6.87  & 446 & 2.6  & 1.68\\
+        0.16 & 2.83 & 8.76  & 423 & 2.0  & 1.71\\
+        0.32 & 3.50 & 12.78 & 401 & 1.3  & 1.67\\
+        1.00 & 7.83 & 27.51 & 393 & 0.6  & 1.46\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Iterations.}
+Figure~\ref{fig:iterations} illustrates the choice with four weights. (1) The
+literature value $0.32$, used directly, gives a slow response in which the pumps
+hardly exceed their new steady state. (2) With $0.1$ the response is faster, and
+the peak flow of 446~cm$^3$/s leaves room for more. (3) With $0.02$ the peak flow
+is 576~cm$^3$/s, which the pumps cannot deliver. (4) With $0.05$ the peak is
+489~cm$^3$/s, and $h_1$ settles in less than 2~min. The coupling to
+$h_2$ is small, about 0.1~cm for a 10~cm step in $h_1$, because the MPC lowers $F_2$
+while it raises $F_1$.
+
+Figure~\ref{fig:tradeoff} shows the trade-off for all weights. The two models are
+almost indistinguishable, so the same tuning is used for both:
+$N=60$, $W_z=I$, $W_u=0$ and $W_{\Delta u}=0.05I$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{problem_8_2/plots/sim_8_2_p4_iterations.pdf}
+    \caption{Tuning iterations for the identified model: noise-free response to a
+    $+10$~cm setpoint step in $h_1$. The dotted line is the upper pump limit.}
+    \label{fig:iterations}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{problem_8_2/plots/sim_8_2_tradeoff.pdf}
+    \caption{Performance measures as a function of $w_{\Delta u}$ for the linearized
+    and the identified model. The dashed line is the chosen weight.}
+    \label{fig:tradeoff}
+\end{figure}
+
+%% ===================== C: Section 8.3 =====================
+\subsection{Setpoints, States and Controls}
+\label{sec:mpc_states}
+The MPC is tested in closed loop with the linear model as process. The setpoint
+of $h_1$ increases by 5~cm at 2~min and that of $h_2$ by 5~cm at 15~min. The mean of
+$F_3$ increases by 20~cm$^3$/s at 25~min and that of $F_4$ by 20~cm$^3$/s at 35~min.
+
+Figure~\ref{fig:states} shows the setpoints and the four levels for the MPC based on the
+identified model, where the six estimated states are converted with
+\eqref{eq:map64}. The levels $h_1$ and $h_2$ follow their setpoints and return to them after
+the disturbance steps. The levels $h_3$ and $h_4$ are neither measured nor
+controlled. They move to new values because they carry the changes in the pump
+flows and the disturbances. The filter still estimates them, with a
+stationary standard deviation of about 0.5~cm, compared with 0.3~cm for $h_1$ and $h_2$.
+
+Figure~\ref{fig:controls} shows the pump flows and their changes. Each setpoint step
+gives one large move of about 70~cm$^3$/s in the corresponding pump. The other moves
+are reactions to noise and disturbances. The flows stay within the pump limits in
+this scenario, but nothing in the unconstrained MPC guarantees it. This is the
+motivation for Chapter~9.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{problem_8_3/plots/sim_8_3_p4_states.pdf}
+    \caption{Setpoints and tank levels for the MPC based on the identified model. The
+    estimates are the six deviation states converted to physical levels.}
+    \label{fig:states}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{problem_8_3/plots/sim_8_3_p4_controls.pdf}
+    \caption{Pump flows $F_i$ and changes per sample $\Delta F_i$ for the simulation in
+    Figure~\ref{fig:states}.}
+    \label{fig:controls}
+\end{figure}
