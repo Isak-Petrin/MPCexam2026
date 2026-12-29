@@ -5,7 +5,8 @@
 %   x_{k+1} = Ad x_k + Bd u_k + G w_k,   w_k ~ N(0,Q)
 %   y_k     = C  x_k + v_k,              v_k ~ N(0,Rvv)
 %
-% Two disturbance models are compared (the "unknown disturbances" F3, F4):
+% The Problem 5 model is used with 2) and the Problem 4 model with 1), since
+% the two models are nearly identical. Disturbance models (the "unknown disturbances" F3, F4):
 %   1) piecewise constant d_k (Problem 2.2):  G = Ed,   Q = Rdd
 %      -> F3, F4 are white noise around ds, held constant over each sample
 %   2) SDE / Brownian motion  (Problem 2.3):  G = I,    Q = Qd (Van Loan)
@@ -51,6 +52,8 @@ mdl(2).name = 'SDE (Brownian motion)';
 mdl(2).tag  = 'sde';
 mdl(2).G    = eye(nx);
 mdl(2).Q    = Qd;
+
+mdl = mdl(2);                      % CHOICE: SDE noise for the Problem 5 model
 
 %% Time grid and inputs (deviation variables)
 tfinal = 40*60;                    % [s]
@@ -239,7 +242,7 @@ fig = figure('Name','6.2 estimation errors','Position',[100 100 1000 800]);
 for m = 1:numel(mdl)
     r = res(m);
     for i = 1:nx
-        subplot(nx,2,(i-1)*2+m)
+        subplot(nx,numel(mdl),(i-1)*numel(mdl)+m)
         fill([tmin fliplr(tmin)], [2*r.sdD(i,:) -2*fliplr(r.sdD(i,:))], cD, ...
              'FaceAlpha', 0.15, 'EdgeColor', 'none'); hold on
         plot(tmin, r.HfS(i,:)-r.H(i,:), '-',  'Color', cS, 'LineWidth', 0.9);
@@ -257,7 +260,7 @@ for m = 1:numel(mdl)
     end
 end
 figs{end+1}  = fig;
-names{end+1} = 'sim_6_2_errors';
+names{end+1} = 'sim_6_2_errors_sde';
 
 for f = 1:numel(figs)
     try, theme(figs{f},'light'), catch, end
@@ -268,6 +271,5 @@ end
 %% Save the filter designs for later problems
 datadir = fullfile(here,'data');
 if ~exist(datadir,'dir'), mkdir(datadir), end
-kfPiecewise = res(1).kf;
-kfSDE       = res(2).kf;
-save(fullfile(datadir,'kalman_6_2.mat'), 'kfPiecewise', 'kfSDE', 'mdl', 'Ts');
+kfSDE = res(1).kf;
+save(fullfile(datadir,'kalman_6_2.mat'), 'kfSDE', 'mdl', 'Ts');

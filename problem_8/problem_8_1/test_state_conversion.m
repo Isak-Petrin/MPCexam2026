@@ -23,7 +23,7 @@ QuadrupleTankParameters
 P5 = load(fullfile(root,'problem_5','data','linear_models.mat'));
 P4 = load(fullfile(root,'problem_4','data','tf_identification.mat'), 'Kid', 'Tid');
 S  = load(fullfile(here,'..','problem_8_2','data','mpc_8_2.mat'));
-KF = load(fullfile(root,'problem_6','problem_6_3','data','kalman_6_3_piecewise.mat'), 'Qxi');
+KF = load(fullfile(root,'problem_6','problem_6_3','data','kalman_6_3.mat'), 'Qxi');
 Ts = S.Ts;  N = S.N;
 
 s = Problem4StateSpace(P4.Kid,P4.Tid,gamma1,gamma2,Ts);

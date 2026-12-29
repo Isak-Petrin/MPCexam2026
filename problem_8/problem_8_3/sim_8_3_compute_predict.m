@@ -11,7 +11,8 @@
 %
 % Scenario: +5 cm in h1 at 2 min, +5 cm in h2 at 15 min (as in Problem 3.3),
 % +20 cm^3/s in F3 at 25 min and in F4 at 35 min (sizes as in Problem 6.3).
-% F3, F4 and the measurements are noisy (Problem 2.2). The plant is the same
+% F3, F4 and the measurements are noisy: SDE noise (Problem 2.3) for the Problem 5
+% model, piecewise constant (Problem 2.2) for the Problem 4 model. The plant is the same
 % linear model as the controller; the nonlinear plant is Problem 11.
 %
 % Two versions are compared:
@@ -30,7 +31,7 @@ addpath(fullfile(here,'..'));                          % MPC functions
 addpath(fullfile(root,'problem_2','problem_2_1'));     % parameters
 addpath(fullfile(root,'problem_6'));                   % Kalman filter functions
 
-QuadrupleTankParameters                                % us, ds, zs, Rdd, Rvv, seed
+QuadrupleTankParameters                                % us, ds, zs, Rvv, seed
 S   = load(fullfile(here,'..','problem_8_2','data','mpc_8_2.mat'));
 des = S.des;  Ts = S.Ts;  N = S.N;
 
@@ -59,12 +60,12 @@ res = cell(numel(des),2);             % rows: models, columns: offset-free, plai
 for m = 1:numel(des)
     M   = des(m);
     nx  = size(M.Ad,1);
-    kfP = KalmanFilterDesign(M.Ad,M.Bd,M.C,M.Ed,Rdd,Rvv);      % plain filter (6.2)
+    kfP = KalmanFilterDesign(M.Ad,M.Bd,M.C,eye(nx),M.Qn,Rvv);     % plain filter (6.2)
     filters = {M.kf, kfP};                                     % offset-free, plain
 
     rng(seed);                                                 % same noise in all runs
     v = chol(Rvv,'lower')*randn(2,Nt);
-    w = chol(Rdd,'lower')*randn(2,Nt);
+    w = ProcessNoise(M,Nt,Ts);
 
     for f = 1:2
         kf = filters{f};
@@ -94,7 +95,7 @@ for m = 1:numel(des)
 
             % --- plant (linear model)
             o.Z(:,k) = z;  o.Y(:,k) = y;  o.U(:,k) = F;  o.dh(:,k) = dh;
-            x = M.Ad*x + M.Bd*(F-us) + M.Ed*(dstep(:,k) + w(:,k));
+            x = M.Ad*x + M.Bd*(F-us) + M.Ed*dstep(:,k) + w(:,k);
         end
         res{m,f} = o;
     end
@@ -129,7 +130,7 @@ for m = 1:numel(des)
 end
 
 %% Plots
-c1 = [0 0.447 0.741];  c2 = [0.850 0.325 0.098];
+c1 = [0 0.447 0.741];
 cY = [0.7 0.7 0.7];    cP = [0.494 0.184 0.556];
 zlab = {'h_1 [cm]','h_2 [cm]'};
 ulab = {'F_1 [cm^3/s]','F_2 [cm^3/s]'};
@@ -138,7 +139,7 @@ plotdir = fullfile(here,'plots');
 if ~exist(plotdir,'dir'), mkdir(plotdir), end
 
 for m = 1:numel(des)
-    o = res{m,1};  q = res{m,2};
+    o = res{m,1};                                          % only the offset-free version is plotted
     figs = {};
 
     % ---------- closed loop: outputs, inputs, disturbances
@@ -146,19 +147,17 @@ for m = 1:numel(des)
     for i = 1:2
         subplot(3,2,i)
         h0 = plot(tmin, o.Y(i,:), '.', 'Color', cY, 'MarkerSize', 5); hold on
-        h1 = plot(tmin, q.Z(i,:), 'Color', c2, 'LineWidth', 1.0);
         h2 = plot(tmin, o.Z(i,:), 'Color', c1, 'LineWidth', 1.3);
         h3 = stairs(tmin, rk(i,:), 'k--', 'LineWidth', 1.0);
         hold off; grid on; box on; xlim([0 tfinal/60]); ylabel(zlab{i})
         title(des(m).name)
         if i == 1
-            legend([h0 h1 h2 h3], {'measurement (offset-free run)','plain','offset-free','setpoint'}, ...
+            legend([h0 h2 h3], {'measurement (offset-free run)','offset-free','setpoint'}, ...
                    'Location','southeast')
         end
 
         subplot(3,2,2+i)
-        stairs(tmin, q.U(i,:), 'Color', c2, 'LineWidth', 0.8); hold on
-        stairs(tmin, o.U(i,:), 'Color', c1, 'LineWidth', 1.1);
+        stairs(tmin, o.U(i,:), 'Color', c1, 'LineWidth', 1.1); hold on
         plot([0 tfinal/60], [umin umin], 'k:', [0 tfinal/60], [umax umax], 'k:', 'LineWidth', 1.0);
         hold off; grid on; box on; xlim([0 tfinal/60]); ylabel(ulab{i})
         if i == 1, title('inputs (dotted: pump limits, not enforced)'), end

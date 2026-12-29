@@ -1,7 +1,10 @@
 %% Problem 6.3 - Kalman filters with step changes in the unknown disturbances
 % The unknown disturbances F3, F4 are stochastic AND contain step changes:
 %
-%   d_k = ds + dstep_k + w_k,   w_k ~ N(0,Rdd)  (piecewise constant, default)
+%   Problem 4 model: d_k = ds + dstep_k + w_k, w_k ~ N(0,Rdd)  (piecewise, 2.2)
+%   Problem 5 model: Brownian motion around ds + dstep_k      (SDE, 2.3)
+%
+% The two models are nearly identical, so each is used for one noise type.
 %
 % with ds = [100; 80] cm^3/s and dstep a +20 cm^3/s step in F3 at 10 min and
 % in F4 at 25 min. The pumps are held at us = [300; 300] cm^3/s (du = 0).
@@ -42,7 +45,7 @@ Ts = P5.Ts;
 hs = P5.hs;
 
 %% Settings (CHOICE)
-noiseModel = 'piecewise';          % 'piecewise' (Problem 2.2) or 'sde' (Problem 2.3)
+noise = {'sde','piecewise'};       % Problem 5 model: SDE (2.3), Problem 4 model: piecewise (2.2)
 
 tfinal = 40*60;                    % [s]
 t      = 0:Ts:tfinal;
@@ -94,6 +97,7 @@ res = struct([]);
 for m = 1:numel(mdl)
     M  = mdl(m);
     nx = size(M.Ad,1);
+    noiseModel = noise{m};
 
     % ---------- noise realizations (same seed and order as Problem 6.2)
     rng(seed);
@@ -181,7 +185,7 @@ end
 for m = 1:numel(mdl)
     r  = res(m);
     nh = size(r.H,1);
-    fprintf('\n=================== %s, %s disturbances ===================\n', mdl(m).name, noiseModel);
+    fprintf('\n=================== %s, %s disturbances ===================\n', mdl(m).name, noise{m});
     filt = {'plain static',     r.HPs;
             'plain dynamic',    r.HPd;
             'augmented static', r.HAs;
@@ -222,6 +226,7 @@ names = {};
 for m = 1:numel(mdl)
     r  = res(m);
     nh = size(r.H,1);
+    noiseModel = noise{m};
 
     % ---------- Figure 1: levels (row 1) and disturbances (row 2)
     fig = figure('Name',['6.3 ' mdl(m).name],'Position',[100 100 1100 650]);
@@ -336,4 +341,4 @@ datadir = fullfile(here,'data');
 if ~exist(datadir,'dir'), mkdir(datadir), end
 kfAugP5 = res(1).kfA;
 kfAugP4 = res(2).kfA;
-save(fullfile(datadir,['kalman_6_3_' noiseModel '.mat']), 'kfAugP5', 'kfAugP4', 'Qxi', 'Ts', 'noiseModel');
+save(fullfile(datadir,'kalman_6_3.mat'), 'kfAugP5', 'kfAugP4', 'Qxi', 'Ts', 'noise');

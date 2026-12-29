@@ -21,7 +21,8 @@
 % Deviation variables: u = F12 - us with us = [300; 300] (held constant,
 % du = 0), d = F34 - ds with ds = [100; 80], y = h12 - hs (+ noise).
 %
-% Two stochastic disturbance models (as for the Problem 5 model):
+% The Problem 4 model is used with 1) and the Problem 5 model with 2), since
+% the two models are nearly identical. Disturbance models:
 %   1) piecewise constant:  x_{k+1} = Ad x_k + Bd u_k + Ed dd_k, dd_k ~ N(0,Rdd)
 %                           -> G = Ed, Q = Rdd, Qpc = Ed Rdd Ed'
 %   2) SDE: dx = (A x + B u) dt + Gc dw,  Gc = E diag(sigma)
@@ -119,6 +120,8 @@ mdl(2).name = 'SDE (Brownian motion)';
 mdl(2).tag  = 'sde';
 mdl(2).G    = eye(nx);
 mdl(2).Q    = Qsde;
+
+mdl = mdl(1);                      % CHOICE: piecewise noise for the Problem 4 model
 
 %% Time grid and inputs
 tfinal = 40*60;                    % [s]
@@ -298,7 +301,7 @@ fig = figure('Name','6.2 Problem 4 model, estimation errors','Position',[100 100
 for m = 1:numel(mdl)
     r = res(m);
     for i = 1:ny
-        subplot(ny,2,(i-1)*2+m)
+        subplot(ny,numel(mdl),(i-1)*numel(mdl)+m)
         fill([tmin fliplr(tmin)], [2*r.sdD(i,:) -2*fliplr(r.sdD(i,:))], cD, ...
              'FaceAlpha', 0.15, 'EdgeColor', 'none'); hold on
         plot(tmin, r.HfS(i,:)-r.H(i,:), '-',  'Color', cS, 'LineWidth', 0.9);
@@ -316,7 +319,7 @@ for m = 1:numel(mdl)
     end
 end
 figs{end+1}  = fig;
-names{end+1} = 'sim_6_2_p4_errors';
+names{end+1} = 'sim_6_2_p4_errors_piecewise';
 
 for f = 1:numel(figs)
     try, theme(figs{f},'light'), catch, end
@@ -328,7 +331,6 @@ end
 datadir = fullfile(here,'data');
 if ~exist(datadir,'dir'), mkdir(datadir), end
 kfPiecewise = res(1).kf;
-kfSDE       = res(2).kf;
 save(fullfile(datadir,'kalman_6_2_problem4.mat'), ...
      'Ac','Bc','Cc','Ec','Gc','Ad','Bd','Ed','C','Qpc','Qsde', ...
-     'kfPiecewise','kfSDE','Ts');
+     'kfPiecewise','Ts');

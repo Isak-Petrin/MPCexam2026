@@ -1,0 +1,403 @@
+\chapter{State Estimation for the Discrete-Time Linear System}
+
+
+
+
+
+\section{Discrete-Time Linear State Space Representation}
+
+
+
+\subsection{Problem 4}
+NOTE: AI HELPED WITH IDEAS ON HOW TO COMBINE SISO REPRESENTATIONS IN 4.6 INTO 1 STATE-SPACE REPRESENTATION. SHOULD PROBABLY MENTION?
+
+
+In section 4.6, while finding the Markov parameters for the state-space representation resulting by realizing each SISO transfer function, we have done much of the work necessary to convert the MIMO transfer function into a state-space representation. The rest is a simple extension. In principle, each SISO transfer function $G_{11}$, $G_{12}$, $G_{21}$, $G_{22}$ defines a state representation of dimensions $1, 2, 2, 1$ respectively (since the transfer functions are of order 1, 2, 2, 1), resulting in a six-state representation. Our original model however uses four state. We are inspired by this fact and we define
+
+
+
+
+Performing the matrix-multiplications should convince the reader that this results in exactly the four SISO state-space representations we explicitly constructed in section 4.6.
+
+
+
+\subsection{Problem 5}
+
+
+The linearized mode is already in state-space form and has already been discretized in \red{cite.} 
+
+
+\section{Kalman Filters without Disturbance Step Changes}
+Without step changes, we simply use the static and dynamic (time-variant) Kalman filter as presented in Lecture 6, with $S=0$.
+
+\subsection{Static Kalman Filter}
+The filter with $S=Cov(w_k,v_k)=0$ assumes a model on the form
+
+\[
+\begin{aligned}
+x_{k+1} &= Ax_k + Bu_k + Gw_k, 
+& w_k &\sim \mathcal{N}(0,Q),\\
+y_k &= Cx_k + v_k, 
+& v_k &\sim \mathcal{N}(0,R).
+\end{aligned}
+\]
+
+In the static case, we have $P_{k|k-1}=P$ and so the stationary prediction error covariance satisfies the Discrete Algebraic Riccati Equation
+
+\begin{equation*}
+    P=APA^T+GQG^T-APC^T(CPC^T+R)^{-1}CPA^T
+\end{equation*}
+
+The innovation covariance is
+\begin{equation*}
+    R_e=CPC^T+R
+\end{equation*}
+
+so the stationary Kalman gains are 
+
+\[
+\begin{aligned}
+    K_{fx}=PC^TR_e^{-1} \\ K_{fw}=SR_e^{-1}=0
+\end{aligned}
+\]
+
+so the prediction gain is
+
+\begin{equation*}
+    K_{px}=AK_{fx}+GK_{fw}=AK_{fx}
+\end{equation*}
+
+The stationary filtered covariance is
+
+\begin{equation*}
+    P_f=P-K_{fx}R_eK_{fx}^T
+\end{equation*}
+
+For filtering (measurement update) at each time step, the predicted measurement is computed as
+
+\begin{equation*}
+    \hat{y}_{k|k-1}=C\hat{x}_{k|k-1}
+\end{equation*}
+
+the innovation is
+
+\begin{equation*}
+    e_k=y_k-\hat{y}_{k|k-1}
+\end{equation*}
+
+the state estimate is updated
+
+\begin{equation*}
+    \hat{x}_{k|k}=\hat{x}_{k|k-1}+K_{fx}e_k
+\end{equation*}
+
+For the prediction (time update), the next state is predicted
+
+\begin{equation*}
+    \hat{x}_{k+1|k}=A\hat{x}_{k|k}+Bu_k
+\end{equation*}
+
+At time $k+1$ we obtain $y_{k+1}$ and compute the next innovation, and so on.
+
+\subsection{Dynamic Kalman filter}
+The dynamic filter uses the same model as the static filter, but updates the innovation covariance and Kalman gain at each time step.
+
+The predicted measurement is 
+
+\begin{equation*}
+    \hat{y}_{k|k-1}=C\hat{x}_{k|k-1}
+\end{equation*}
+
+with innovation
+
+\begin{equation*}
+    e_k=y_k-\hat{y}_{k|k-1}
+\end{equation*}
+
+The innovation covariance is
+\begin{equation*}
+    R_{e,k}=CP_{k|k-1}C^T+R
+\end{equation*}
+
+The Kalman gain is
+
+\begin{equation*}
+    K_{fx,k}=P_{k|k-1}C^TR_{e,k}^{-1}
+\end{equation*}
+
+The state estimate as updated as
+
+\begin{equation*}
+    \hat{x}_{k|k}=\hat{x}_{k|k-1}+K_{fx,k}e_k
+\end{equation*}
+
+The filtered covariance is updated with the Joseph form, which is algebraically equivalent to the presentation in the slides, but has better numerical properties:
+
+\begin{equation*}
+    P_{k|k}=(I-K_{fx,k}C)P_{k|k-1}(I-K_{fx,k}C)^T+K_{fx,k}RK_{fx,k}^T
+\end{equation*}
+
+The next state is predicted
+
+\begin{equation*}
+    \hat{x}_{k+1|k}=A\hat{x}_{k|k}+Bu_k
+\end{equation*}
+
+The prediction covariance is updated
+
+\begin{equation*}
+    P_{k+1|k}=AP_{k|k}A^T+GQG^T
+\end{equation*}
+
+\subsection{Plots}
+
+All simulations run for 40 minutes with $T_s = 10$~s. The pumps are held at
+$F_1 = F_2 = 300$~cm$^3$/s, and the unknown disturbances $F_3$ and $F_4$ are
+stochastic without step changes. The true levels start 2~cm above the operating
+point, while the filters are initialized at the operating point. The plant is
+the same linear model as the one used in the filter design.
+
+The Markov parameters in Sections 4.6 and 5.5 show that the identified and the
+linearized model are nearly identical, so repeating both noise types for both
+models would add little. In the rest of the report, we therefore use SDE
+disturbances for the linearized model and piecewise constant disturbances for the
+identified model. Differences between the two mainly reflect the noise type, not
+the model.
+
+\subsubsection*{Linearized model (Problem 5) with SDE disturbances}
+
+Figure~\ref{fig:6_2_p5_levels_sde} shows the filters for the linearized model.
+Both filters follow the true levels closely and remove most of the measurement
+noise. The dynamic filter corrects the wrong initial estimate almost immediately,
+whereas the static filter needs a few minutes. Since $F_3$ and $F_4$ are white
+noise in continuous time, their integrated deviations from the mean are plotted
+instead of the flows.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{plots/problem_6/sim_6_2_levels_sde.pdf}
+    \caption{Static and dynamic Kalman filters for the linearized model with
+    SDE disturbances. Top: measured, true and estimated levels $h_1$ and $h_2$.
+    Bottom: integrated disturbances $\sigma_{F_3}\omega_1(t)$ and
+    $\sigma_{F_4}\omega_2(t)$.}
+    \label{fig:6_2_p5_levels_sde}
+\end{figure}
+
+Figure~\ref{fig:6_2_p5_errors} shows the estimation errors of all four levels.
+The errors fluctuate around zero and stay mostly within the $\pm 2\sigma$
+bands, so the filters have no visible offset and the predicted covariances
+agree with the simulation. The stationary band is about $\pm 0.35$~cm for $h_1$
+and $h_2$, and wider, about $\pm 0.49$~cm, for $h_3$ and $h_4$, which are not
+measured. After about 3 minutes the static and dynamic filters nearly coincide.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{plots/problem_6/sim_6_2_errors_sde.pdf}
+    \caption{Estimation errors of $h_1$--$h_4$ for the linearized model with SDE
+    disturbances. The shaded area is the $\pm 2\sigma$ band of the dynamic filter,
+    and the dotted lines are the stationary $\pm 2\sigma$ band.}
+    \label{fig:6_2_p5_errors}
+\end{figure}
+
+\subsubsection*{Identified model (Problem 4) with piecewise constant disturbances}
+
+Figure~\ref{fig:6_2_p4_levels_piecewise} shows the corresponding results for the
+six-state realization of the identified transfer functions. The filters behave as
+for the linearized model, and differ visibly only during the initial transient.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{plots/problem_6/sim_6_2_p4_levels_piecewise.pdf}
+    \caption{Static and dynamic Kalman filters for the identified model with
+    piecewise constant disturbances. Top: measured, true and estimated levels
+    $h_1$ and $h_2$. Bottom: realizations of $F_3$ and $F_4$ and their means
+    $d_s$.}
+    \label{fig:6_2_p4_levels_piecewise}
+\end{figure}
+
+Figure~\ref{fig:6_2_p4_errors} shows the estimation errors for the identified
+model. Only $h_1$ and $h_2$ are shown, since the states of the realization have
+no direct physical interpretation. The errors are centred around zero. The
+stationary band of about $\pm 0.44$~cm is wider than for the linearized model,
+because the piecewise constant disturbances give a larger process noise covariance
+over one sample than the SDE.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{plots/problem_6/sim_6_2_p4_errors_piecewise.pdf}
+    \caption{Estimation errors of $h_1$ and $h_2$ for the identified model with
+    piecewise constant disturbances. The shaded area is the $\pm 2\sigma$ band of
+    the dynamic filter, and the dotted lines are the stationary $\pm 2\sigma$
+    band.}
+    \label{fig:6_2_p4_errors}
+\end{figure}
+
+
+\section{Kalman Filters with Disturbance Step Changes}
+The original Kalman static and dynamic filters assumes the process disturbances $w_k$ are zero-mean stochastic noise, and thus have no way of correcting a persistent change in the disturbance, such as a step change, and this leads to steady-state estimation offsets. Thus we have to augment the filters to handle step changes.
+
+We introduce two additional states representing deviations in the unknown disturbances BLABLABLA 
+
+
+
+\begin{equation*}
+    d_{k+1} = \bar
+\end{equation*}
+
+\subsection{Plots}
+
+The simulations use the same setup as in Problem 6.2, but the mean of $F_3$ now
+increases by 20~cm$^3$/s at $t = 10$~min, and the mean of $F_4$ by 20~cm$^3$/s
+at $t = 25$~min. The noise types are divided between the models as before. The plain
+filters are the designs from Problem 6.2. The augmented filters include
+integrating disturbance states for $F_3$ and $F_4$ with
+$Q_\xi = \sigma_\xi^2 I$, where $\sigma_\xi = 2$~cm$^3$/s unless otherwise
+stated. The plant is the same linear model as the one used in the filter design.
+
+\subsubsection*{Linearized model (Problem 5) with SDE disturbances}
+
+Figure~\ref{fig:6_3_p5_levels} shows the levels and the disturbance estimates.
+Before the steps, all filters follow the true levels. After the step in $F_3$,
+the plain filters underestimate $h_1$, and after the step in $F_4$ they also
+underestimate $h_2$. The augmented filters follow both levels without a
+steady-state offset, and their disturbance estimates reach the new means after
+about 3 minutes.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{plots/problem_6/sim_6_3_p5_levels_sde.pdf}
+    \caption{Plain and augmented Kalman filters for the linearized model with
+    SDE disturbances and steps in their means. Top: measured, true and estimated
+    levels $h_1$ and $h_2$, where the dotted vertical lines mark the steps.
+    Bottom: true means of $F_3$ and $F_4$, and the estimates from the augmented
+    filters. The realizations are not shown, since they are white noise in
+    continuous time.}
+    \label{fig:6_3_p5_levels}
+\end{figure}
+
+Figure~\ref{fig:6_3_p5_errors} shows the estimation errors of all four levels.
+The step in $F_3$ gives the plain filters a persistent error of about
+$-1.4$~cm in $h_1$ and $-1.7$~cm in $h_3$, while $h_2$ and $h_4$ are unaffected.
+The step in $F_4$ has the same effect on $h_2$ and $h_4$. The static and dynamic
+plain filters have the same offset, so it is caused by the disturbance model
+and not by the stationary gain. The errors of the augmented filters return to
+zero after a short transient and stay mostly within the $\pm 2\sigma$ band.
+This band is about $\pm 0.54$~cm for $h_1$ and $h_2$, compared with
+$\pm 0.35$~cm for the plain filters in Problem 6.2, which is the price of
+estimating two additional states.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{plots/problem_6/sim_6_3_p5_errors_sde.pdf}
+    \caption{Estimation errors of $h_1$--$h_4$ for the linearized model with
+    SDE disturbances and steps in $F_3$ (10~min) and $F_4$ (25~min). The shaded area is the
+    $\pm 2\sigma$ band of the augmented dynamic filter.}
+    \label{fig:6_3_p5_errors}
+\end{figure}
+
+Figure~\ref{fig:6_3_p5_tuning} shows the influence of $\sigma_\xi$. With
+$\sigma_\xi = 0.5$~cm$^3$/s the disturbance estimates are smooth, but need
+about 6--8 minutes to reach the new means, which gives larger level errors
+after the steps. With $\sigma_\xi = 8$~cm$^3$/s the estimates react within
+about 2 minutes, but are very noisy. The value $\sigma_\xi = 2$~cm$^3$/s is
+chosen as a compromise. The value of $\sigma_\xi$ affects the convergence speed
+and the noise level, but all three designs are free of steady-state offset.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{plots/problem_6/sim_6_3_p5_tuning_sde.pdf}
+    \caption{Augmented static Kalman filter for the linearized model with
+    SDE disturbances and $\sigma_\xi = 0.5$, $2$ and $8$~cm$^3$/s. Top: estimates of $F_3$ and $F_4$.
+    Bottom: estimation errors of $h_1$ and $h_2$.}
+    \label{fig:6_3_p5_tuning}
+\end{figure}
+
+\subsubsection*{Identified model (Problem 4) with piecewise constant disturbances}
+
+Figures~\ref{fig:6_3_p4_levels} and~\ref{fig:6_3_p4_errors} show the
+corresponding results for the identified model. The behaviour is the same, but the
+plain filters have a smaller offset of about $-0.9$~cm in $h_1$ and $h_2$ after
+the respective steps. This is caused by the noise type: because of the larger
+process noise covariance, the plain filter relies more on the measurements, which reduces the
+offset. The augmented filters remove the offset for both noise types, and their
+band of about $\pm 0.55$~cm is almost the same as for the SDE. Only $h_1$ and $h_2$ are shown, since the states of the
+realization have no direct physical interpretation.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{plots/problem_6/sim_6_3_p4_levels_piecewise.pdf}
+    \caption{Plain and augmented Kalman filters for the identified model with
+    piecewise constant disturbances and steps in their means. Top: measured, true and estimated levels
+    $h_1$ and $h_2$, where the dotted vertical lines mark the steps. Bottom:
+    realizations and true means of $F_3$ and $F_4$, and the estimates from the
+    augmented filters.}
+    \label{fig:6_3_p4_levels}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{plots/problem_6/sim_6_3_p4_errors_piecewise.pdf}
+    \caption{Estimation errors of $h_1$ and $h_2$ for the identified model with
+    piecewise constant disturbances and steps in $F_3$ (10~min) and $F_4$ (25~min). The shaded area is the
+    $\pm 2\sigma$ band of the augmented dynamic filter.}
+    \label{fig:6_3_p4_errors}
+\end{figure}
+
+Figure~\ref{fig:6_3_p4_tuning} shows that $\sigma_\xi$ has the same influence
+for the identified model. The estimates converge slightly slower, e.g.\ in about
+9--11 minutes for $\sigma_\xi = 0.5$~cm$^3$/s, but $\sigma_\xi = 2$~cm$^3$/s is
+still a good compromise and is used for both models.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{plots/problem_6/sim_6_3_p4_tuning_piecewise.pdf}
+    \caption{Augmented static Kalman filter for the identified model with
+    piecewise constant disturbances and $\sigma_\xi = 0.5$, $2$ and
+    $8$~cm$^3$/s. Top: estimates of $F_3$ and $F_4$.
+    Bottom: estimation errors of $h_1$ and $h_2$.}
+    \label{fig:6_3_p4_tuning}
+\end{figure}
+
+\section{Evaluation on Linear and Nonlinear Models}
+
+\subsubsection*{Disturbance models}
+The plain Kalman filters assume that $F_3$ and $F_4$ are zero-mean white noise
+around $d_s$, either piecewise constant ($G = E_d$, $Q = R_{dd}$) or as an SDE
+($G = I$, $Q = Q_d$). A step in the mean violates this assumption. The
+augmented filters therefore include the integrating disturbance model
+\begin{equation}
+    \bar{d}_{k+1} = \bar{d}_k + \xi_k, \qquad \xi_k \sim N(0, Q_\xi),
+\end{equation}
+which allows the filter to estimate the shifted mean. The integrators are
+placed on $F_3$ and $F_4$, because this is where the disturbances enter the
+process.
+
+\subsubsection*{Linear models}
+Without steps, the plain filters are unbiased, and their errors agree with the
+predicted covariances (Figures~\ref{fig:6_2_p5_errors}
+and~\ref{fig:6_2_p4_errors}). The dynamic filter handles the wrong initial
+estimate better, but the two filters coincide after about 3 minutes. The static
+filter is therefore preferred for MPC, since its gain is computed offline. With
+steps, the plain filters have an offset in the affected lower tank of about
+$-1.4$~cm for the linearized model with SDE disturbances and $-0.9$~cm for the
+identified model with piecewise constant disturbances, whereas the augmented filters are offset-free
+(Figures~\ref{fig:6_3_p5_errors} and~\ref{fig:6_3_p4_errors}). The price is a
+larger error variance. The augmented filters for the two models perform almost
+identically for $h_1$ and $h_2$, but only the linearized model provides physical
+estimates of $h_3$ and $h_4$.
+
+\subsubsection*{Nonlinear model}
+The same filters were tested on the nonlinear model with the same
+20~cm$^3$/s steps in $F_3$ and $F_4$. The performance is close to the linear
+case. The plain filters again have an offset in $h_1$ and $h_2$, of about
+$-1.4$~cm for the linearized and $-0.9$~cm for the identified model, while the augmented filters are offset-free in both measured levels,
+because the integrating states also compensate for the linearization error. As a
+consequence, the disturbance steps are slightly overestimated (about 20.5
+instead of 20~cm$^3$/s for the linearized model), and $h_3$ and $h_4$ have a
+small bias of about $-0.07$~cm. For steps of 40~cm$^3$/s this bias grows to
+about $-0.27$~cm, since the process moves further from the operating point.
+
+In conclusion, the augmented static Kalman filter based on the linearized model
+is the best choice for the MPC. It is accurate near the operating point, but
+offset-free measured levels do not guarantee unbiased estimates of the
+unmeasured states.

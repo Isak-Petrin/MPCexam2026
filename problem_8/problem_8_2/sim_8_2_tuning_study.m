@@ -21,7 +21,7 @@ root = fullfile(here,'..','..');
 addpath(fullfile(here,'..'));                          % MPC functions
 addpath(fullfile(root,'problem_2','problem_2_1'));     % parameters
 
-QuadrupleTankParameters                                % us, zs, Rdd, Rvv
+QuadrupleTankParameters                                % us, zs, Rvv
 S  = load(fullfile(here,'data','mpc_8_2.mat'));
 des = S.des;  Ts = S.Ts;  N = S.N;
 
@@ -69,7 +69,7 @@ for m = 1:numel(des)
         'settling','IAE r','IAE d','F1 (10cm)','F2 (10cm)','std h1','std F1','std dF1','MS');
     T = zeros(nw,9);
     for i = 1:nw
-        T(i,:) = measures(des(m),wSweep(i),N,S.Wz,Ts,Rdd,Rvv,us,rStep,rSpec,dStep,Nk);
+        T(i,:) = measures(des(m),wSweep(i),N,S.Wz,Ts,Rvv,us,rStep,rSpec,dStep,Nk);
         fprintf('%6.3g %9.2f %8.2f %8.2f %10.0f %10.0f %9.2f %9.1f %9.1f %6.2f\n', wSweep(i), T(i,:));
     end
     res{m} = T;
@@ -137,7 +137,7 @@ end
 savefigs(fig,plotdir,'sim_8_2_tradeoff')
 
 %% Local functions
-function T = measures(M,w,N,Wz,Ts,Rdd,Rvv,us,rStep,rSpec,dStep,Nk)
+function T = measures(M,w,N,Wz,Ts,Rvv,us,rStep,rSpec,dStep,Nk)
 % [settling (min), IAE r, IAE d, peak F1, peak F2, std h1, std F1, std dF1, MS]
 q  = UnconstrainedMPCDesign(M.Ad,M.Bd,M.Cz,M.Ed,N,Wz,w*eye(2));
 one = repmat(eye(2),N,1);
@@ -174,7 +174,7 @@ last = find(max(abs(Z-[rStep;0]),[],1) > 0.02*rStep,1,'last');
 tset = last*Ts/60;
 
 % stationary covariance, X = Acl X Acl' + W, by doubling
-X = Bd*Rdd*Bd' + Bv*Rvv*Bv';  F = Acl;
+X = blkdiag(M.Qn,zeros(n+2)) + Bv*Rvv*Bv';  F = Acl;
 for it = 1:30, X = X + F*X*F'; F = F*F; end
 Ld  = Lx;  Ld(:,end-1:end) = Ld(:,end-1:end) - eye(2);
 Rz  = Cz*X*Cz';  Ru = Lx*X*Lx' + Lv*Rvv*Lv';  Rdu = Ld*X*Ld' + Lv*Rvv*Lv';

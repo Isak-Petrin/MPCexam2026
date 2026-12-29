@@ -45,7 +45,7 @@ for m = 1:numel(des)
     nx = size(D.Ad,1);
     rng(seed);
     v = chol(Rvv,'lower')*randn(2,Nt);
-    w = chol(Rdd,'lower')*randn(2,Nt);
+    w = ProcessNoise(D,Nt,Ts);
 
     x  = xs;                                           % physical plant state [g]
     xp = zeros(nx+2,1);                                % estimator, deviation variables
@@ -64,7 +64,7 @@ for m = 1:numel(des)
         He(:,k) = (xs + M*xf(1:nx))./(rho*At);
         Y(:,k)  = y;
         % --- plant
-        x = xs + G.Ad*(x-xs) + G.Bd*(F(:,k)-us) + G.Ed*(dstep(:,k)+w(:,k));
+        x = xs + G.Ad*(x-xs) + G.Bd*(F(:,k)-us) + G.Ed*dstep(:,k) + M*w(:,k);
     end
     dF = diff([us F],1,2);
     fprintf('%s: RMS estimation error h1..h4 = %.2f %.2f %.2f %.2f cm, F1 in [%.0f %.0f], F2 in [%.0f %.0f], max|dF| = %.0f %.0f\n', ...

@@ -7,7 +7,8 @@
 %      four weights, NO noise
 %   2  setpoint and disturbance steps with noise (sim_8_3_states_controls.m).
 %      Same seed and same order of the randn calls, so v_k and w_k are the
-%      same realization as in Problem 8.3.
+%      same realization as in Problem 8.3: SDE noise for the p5 controller
+%      (Euler-Maruyama) and piecewise constant noise for the p4 controller.
 %
 % Part 1 of Problem 8.2 used the true state. The nonlinear process has no
 % exact six-state counterpart, so the Kalman filter is used here. On the linear
@@ -25,9 +26,10 @@ here = fileparts(mfilename('fullpath'));
 root = fullfile(here,'..','..');
 addpath(fullfile(root,'problem_8'));                   % MPC functions
 addpath(fullfile(root,'problem_2','problem_2_1'));     % nonlinear model, parameters
+addpath(fullfile(root,'problem_2','problem_2_4'));     % SDEsolverExplicitExplicit
 addpath(fullfile(root,'problem_6'));                   % Kalman filter, realizations
 
-QuadrupleTankParameters                                % xs, us, ds, zs, p, Rdd, Rvv, seed
+QuadrupleTankParameters                                % xs, us, ds, zs, p, sigma, Rvv, seed
 S   = load(fullfile(root,'problem_8','problem_8_2','data','mpc_8_2.mat'));
 P4  = load(fullfile(root,'problem_4','data','tf_identification.mat'), 'Kid', 'Tid');
 des = S.des;  Ts = S.Ts;
@@ -37,9 +39,9 @@ map  = {eye(4), r4.M};                                 % controller states -> ma
 lin  = {des(1), r4};                                   % four-state linear process
 rA   = rho*At;
 
-% processes: x_{k+1} = plant(x_k, F_k, d_k) in physical variables
-nonl = @(m) @(x,F,d) rk4step(x,F,d,p,Ts);
-linp = @(m) @(x,F,d) xs + lin{m}.Ad*(x-xs) + lin{m}.Bd*(F-us) + lin{m}.Ed*(d-ds);
+% processes: x_{k+1} = plant(x_k, F_k, d_k, k) in physical variables
+nonl = @(m) @(x,F,d,k) rk4step(x,F,d,p,Ts);
+linp = @(m) @(x,F,d,k) xs + lin{m}.Ad*(x-xs) + lin{m}.Bd*(F-us) + lin{m}.Ed*(d-ds);
 proc = {nonl, linp};
 pname = {'nonlinear','linear'};
 
@@ -107,10 +109,17 @@ fprintf('\nSetpoint and disturbance steps with noise\n%-30s %-10s %8s %8s %12s %
 for m = 1:numel(des)
     rng(seed);                                         % same realization as Problem 8.3
     v = chol(Rvv,'lower')*randn(2,Nt);
-    w = chol(Rdd,'lower')*randn(2,Nt);
+    [w,n] = ProcessNoise(des(m),Nt,Ts);
+    linear = linp(m);
+    if strcmp(des(m).noise,'piecewise')
+        plant = {nonl(m), linear};  ddev = dstep + n;
+    else
+        plant = {@(x,F,d,k) emstep(x,F,d,p,sigma,n(:,:,k),Ts), ...
+                 @(x,F,d,k) linear(x,F,d,k) + w(:,k)};  ddev = dstep;
+    end
     out = cell(1,2);
     for c = 1:2
-        o = closedloop(des(m),proc{c}(m),map{m},r,dstep+w,v,xs,us,ds,zs,rA);
+        o = closedloop(des(m),plant{c},map{m},r,ddev,v,xs,us,ds,zs,rA);
         out{c} = o;
         fprintf('%-30s %-10s %8.2f %8.2f %6.0f-%5.0f %6.0f-%5.0f %8.2f %5.2f %5.2f %5.2f\n', des(m).name, pname{c}, ...
             sqrt(mean((o.H(1:2,:)-zs-r).^2,2)), min(o.F(1,:)), max(o.F(1,:)), min(o.F(2,:)), max(o.F(2,:)), ...
@@ -166,7 +175,7 @@ end
 
 %% Local functions
 function o = closedloop(D,plant,M,r,ddev,v,xs,us,ds,zs,rA)
-% Offset-free linear MPC on the process x_{k+1} = plant(x_k,F_k,d_k).
+% Offset-free linear MPC on the process x_{k+1} = plant(x_k,F_k,d_k,k).
 % D: controller design, M: map from controller states to mass deviations.
 % ddev = d - ds and v are the disturbance and measurement noise sequences.
 Nt = size(r,2);
@@ -182,7 +191,7 @@ for k = 1:Nt
     F  = us + u;                                       % physical pump flow
     o.H(:,k) = h;   o.He(:,k) = (xs + M*xf(1:nx))./rA;
     o.Y(:,k) = y;   o.F(:,k)  = F;
-    x  = plant(x,F,ds+ddev(:,k));                      % F is applied directly
+    x  = plant(x,F,ds+ddev(:,k),k);                     % F is applied directly
 end
 end
 
@@ -194,6 +203,15 @@ for i = 1:n
     k1 = f(x);  k2 = f(x+dt/2*k1);  k3 = f(x+dt/2*k2);  k4 = f(x+dt*k3);
     x  = x + dt/6*(k1+2*k2+2*k3+k4);
 end
+end
+
+function x = emstep(x,F,d,p,sigma,dW,Ts)
+% one sample of the nonlinear SDE model (Euler-Maruyama, Problem 2.3)
+G = [zeros(2); p(end)*diag(sigma)];                    % rho*sigma on tanks 3 and 4
+W = [zeros(2,1) cumsum(dW,2)];
+T = linspace(0,Ts,size(W,2));
+X = SDEsolverExplicitExplicit(@(t,x) QuadrupleTankProcess(t,x,F,d,p), @(t,x) G, T, x, W);
+x = X(:,end);
 end
 
 function savefigs(fig,plotdir,name)

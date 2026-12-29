@@ -9,10 +9,11 @@
 %    trade-off between speed and pump action, and the h1-h2 coupling.
 %
 % The offset-free Kalman filters (integrating disturbances on F3, F4) are
-% taken from Problem 6.3. Models, filters and MPC designs are saved to
+% taken from Problem 6.3: SDE noise for the Problem 5 model and piecewise
+% constant noise for the Problem 4 model. Models, filters and MPC designs are saved to
 % data/mpc_8_2.mat for Problems 8.3 and 9-11.
 %
-% Run problem_6_3/sim_6_3_kalman_steps.m (noiseModel = 'piecewise') first.
+% Run problem_6_3/sim_6_3_kalman_steps.m first.
 
 clc
 clear
@@ -27,7 +28,7 @@ addpath(fullfile(root,'problem_6'));                   % Problem4StateSpace
 QuadrupleTankParameters                                % gamma1, gamma2, us, ds, zs
 P5 = load(fullfile(root,'problem_5','data','linear_models.mat'));
 P4 = load(fullfile(root,'problem_4','data','tf_identification.mat'), 'Kid', 'Tid');
-KF = load(fullfile(root,'problem_6','problem_6_3','data','kalman_6_3_piecewise.mat'));
+KF = load(fullfile(root,'problem_6','problem_6_3','data','kalman_6_3.mat'));
 Ts = P5.Ts;
 
 %% Settings (CHOICE)
@@ -52,7 +53,9 @@ des = struct('name', {'Problem 5 model (linearized)','Problem 4 model (identifie
              'tag',  {'p5','p4'}, ...
              'Ad', {P5.Ad, s4.Ad}, 'Bd', {P5.Bd, s4.Bd}, 'Ed', {P5.Ed, s4.Ed}, ...
              'C',  {P5.C,  s4.C},  'Cz', {P5.Cz, s4.C}, ...       % z = [h1;h2] = noise-free y
-             'kf', {KF.kfAugP5, KF.kfAugP4});
+             'kf', {KF.kfAugP5, KF.kfAugP4}, ...
+             'noise', KF.noise, 'Rdd', Rdd, 'Ac', {P5.A, s4.Ac}, 'Gc', {P5.G, []}, ...
+             'Qn', {P5.Qd, s4.Ed*Rdd*s4.Ed'});               % process noise covariance
 
 for m = 1:numel(des)                                    % the filter must belong to the model
     nx = size(des(m).Ad,1);
